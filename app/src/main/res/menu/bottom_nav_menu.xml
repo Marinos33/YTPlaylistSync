@@ -1,17 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
-<menu
-    xmlns:android="http://schemas.android.com/apk/res/android"
-    xmlns:app="http://schemas.android.com/apk/res-auto"
-    xmlns:tools="http://schemas.android.com/tools">
+<menu xmlns:android="http://schemas.android.com/apk/res/android">
 
     <item
         android:id="@+id/navigation_playlists"
         android:icon="@drawable/ic_baseline_library_music_24"
-        android:title="@string/Playlists" />
+        android:title="@string/library" />
 
     <item
         android:id="@+id/navigation_downloader"
         android:icon="@drawable/ic_baseline_file_download_24"
-        android:title="@string/Downloader" />
-
+        android:title="@string/single_file" />
 </menu>

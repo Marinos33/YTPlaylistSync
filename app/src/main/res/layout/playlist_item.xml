@@ -1,94 +1,73 @@
 <?xml version="1.0" encoding="utf-8"?>
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+<androidx.constraintlayout.widget.ConstraintLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     xmlns:tools="http://schemas.android.com/tools"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
-    android:background="@color/onBackground"
-    android:layout_marginStart="8dp"
-    android:orientation="horizontal">
+    android:layout_marginHorizontal="3dp"
+    android:layout_marginBottom="@dimen/sleeve_gap"
+    android:foreground="?attr/selectableItemBackground"
+    android:minHeight="@dimen/sleeve_cover">
 
     <ImageView
-        android:id="@+id/playlist_thumbnail"
-        android:layout_width="0dp"
-        android:layout_height="match_parent"
-        android:layout_weight="1"
-        android:contentDescription="@string/thumbnailPlaylistDescription"
-        android:adjustViewBounds="true"
-        android:scaleType="fitCenter"
-        android:layout_marginStart="5dp"
-        android:padding="5dp"
-        android:background="@android:color/transparent"
-        app:srcCompat="@drawable/ic_baseline_music_note_24" />
+        android:id="@+id/cover"
+        android:layout_width="@dimen/sleeve_cover"
+        android:layout_height="0dp"
+        android:importantForAccessibility="no"
+        android:scaleType="centerCrop"
+        app:layout_constraintBottom_toBottomOf="parent"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintTop_toTopOf="parent" />
 
     <LinearLayout
         android:layout_width="0dp"
-        android:layout_height="match_parent"
-        android:layout_weight="3"
-        android:layout_marginStart="10dp"
-        android:gravity="center|start"
-        android:orientation="vertical">
+        android:layout_height="wrap_content"
+        android:layout_marginStart="12dp"
+        android:orientation="vertical"
+        android:paddingVertical="8dp"
+        app:layout_constraintBottom_toBottomOf="parent"
+        app:layout_constraintEnd_toStartOf="@id/sync_button"
+        app:layout_constraintStart_toEndOf="@id/cover"
+        app:layout_constraintTop_toTopOf="parent">
 
         <TextView
-            android:id="@+id/playlist_name"
+            android:id="@+id/name"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:ellipsize="end"
             android:maxLines="1"
-            android:textColor="@color/textColor"
-            android:textSize="@dimen/text_size_medium"
-            android:textStyle="bold"
-            tools:text="Playlist name" />
+            android:textAppearance="@style/Text.Title"
+            tools:text="DJ sounds effects" />
 
         <TextView
-            android:id="@+id/playlist_author"
+            android:id="@+id/author"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:ellipsize="end"
             android:maxLines="1"
-            android:textColor="@color/textColor"
-            android:textSize="@dimen/text_size_medium"
-            android:textStyle="italic"
-            tools:text="uploader" />
+            android:textAppearance="@style/Text.Body"
+            android:textColor="?attr/colorOnSurface"
+            tools:text="Shawn Holmes" />
 
         <TextView
-            android:id="@+id/playlist_last_updated"
+            android:id="@+id/status"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:ellipsize="end"
-            android:maxLines="1"
-            android:textColor="@color/textColor"
-            android:textSize="@dimen/text_size_medium"
-            tools:text="Updated" />
-
+            android:maxLines="3"
+            android:textAppearance="@style/Text.Body"
+            tools:text="Track 3 of 20" />
     </LinearLayout>
 
-    <FrameLayout
-        android:layout_width="0dp"
-        android:layout_height="match_parent"
-        android:layout_weight="1">
-
-        <ProgressBar
-            android:id="@+id/progressBar"
-            style="?android:attr/progressBarStyle"
-            android:layout_width="match_parent"
-            android:indeterminate="true"
-            android:visibility="gone"
-            android:padding="10dp"
-            android:progressDrawable="@drawable/circle_shape"
-            android:indeterminateTint="@color/white"
-            android:layout_height="match_parent" />
-
-        <ImageButton
-            android:id="@+id/download_button"
-            android:layout_width="match_parent"
-            android:layout_height="match_parent"
-            android:background="@android:color/transparent"
-            android:contentDescription="@string/refresh_button"
-            android:scaleType="fitCenter"
-            android:padding="10dp"
-            app:srcCompat="@drawable/ic_baseline_refresh_24"
-            tools:ignore="DuplicateSpeakableTextCheck,ImageContrastCheck" />
-    </FrameLayout>
-
-</LinearLayout>
+    <Button
+        android:id="@+id/sync_button"
+        style="@style/Widget.Material3.Button.IconButton"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginEnd="4dp"
+        app:icon="@drawable/ic_sync_24"
+        app:iconTint="?attr/colorOnSurface"
+        app:layout_constraintBottom_toBottomOf="parent"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintTop_toTopOf="parent" />
+</androidx.constraintlayout.widget.ConstraintLayout>

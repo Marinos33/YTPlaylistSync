@@ -1,45 +1,63 @@
-<resources xmlns:tools="http://schemas.android.com/tools">
-    <!-- Base application theme. -->
-    <style name="Theme.YTPlaylistSync" parent="Theme.MaterialComponents.DayNight.DarkActionBar">
-        <!-- Primary brand color. -->
-        <item name="colorPrimary">@color/colorPrimary</item>
-        <item name="colorPrimaryDark">@color/colorPrimary</item>
-        <item name="colorPrimaryVariant">@color/colorSecondary</item>
-        <item name="colorOnPrimary">@color/textColor</item>
-        <!-- Secondary brand color. -->
-        <item name="colorSecondary">@color/colorSecondary</item>
-        <item name="colorSecondaryVariant">@color/colorSecondary</item>
-        <item name="colorOnSecondary">@color/white</item>
-        <!-- Status bar color. -->
-        <item name="android:statusBarColor">@color/colorSecondary</item>
-        <!-- Customize your theme here. -->
-        <item name="searchViewStyle">@style/SearchAutoCompleteTextView</item>
-        <item name="android:itemBackground">@color/background</item>
-        <item name="android:windowBackground">@color/background</item>
-        <item name="android:textColor">@color/textColor</item>
-        <item name="colorAccent">@color/colorPrimary</item>
-        <item name="colorBackgroundFloating">@color/background</item>
-        <item name="md_corner_radius">@dimen/text_size_medium</item>
-        <item name="md_color_title">@color/textColor</item>
-        <item name="md_color_content">@color/black</item>
-        <item name="md_color_hint">@color/colorPrimary</item>
-        <item name="md_ripple_color">@color/colorSecondary</item>
-        <item name="md_background_color">@color/background</item>
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.YTPlaylistSync" parent="Theme.Material3.DayNight.NoActionBar">
+        <item name="colorPrimary">@color/primary</item>
+        <item name="colorOnPrimary">@color/on_primary</item>
+        <item name="colorPrimaryContainer">@color/primary</item>
+        <item name="colorOnPrimaryContainer">@color/on_primary</item>
+        <item name="colorSecondary">@color/primary</item>
+        <item name="colorOnSecondary">@color/on_primary</item>
+        <item name="colorSecondaryContainer">@color/tonal</item>
+        <item name="colorOnSecondaryContainer">@color/on_tonal</item>
+        <item name="colorTertiary">@color/primary</item>
+        <item name="colorError">@color/warning</item>
+        <item name="android:colorBackground">@color/ground</item>
+        <item name="colorOnBackground">@color/ink</item>
+        <item name="colorSurface">@color/ground</item>
+        <item name="colorOnSurface">@color/ink</item>
+        <item name="colorSurfaceVariant">@color/raised</item>
+        <item name="colorOnSurfaceVariant">@color/ink_soft</item>
+        <item name="colorSurfaceContainerLowest">@color/ground</item>
+        <item name="colorSurfaceContainerLow">@color/raised</item>
+        <item name="colorSurfaceContainer">@color/raised</item>
+        <item name="colorSurfaceContainerHigh">@color/raised</item>
+        <item name="colorSurfaceContainerHighest">@color/raised</item>
+        <item name="colorSurfaceInverse">@color/ink</item>
+        <item name="colorOnSurfaceInverse">@color/ground</item>
+        <item name="colorPrimaryInverse">@color/tonal</item>
+        <item name="colorOutline">@color/line</item>
+        <item name="colorOutlineVariant">@color/line</item>
+        <item name="preferenceTheme">@style/Preferences</item>
     </style>
 
-    <style name="SearchAutoCompleteTextView" parent="Widget.AppCompat.Light.AutoCompleteTextView">
-        <item name="android:textColorPrimary">@color/black</item>
-        <item name="android:textColorHint">@color/black</item>
+    <style name="Preferences" parent="PreferenceThemeOverlay">
+        <item name="switchPreferenceCompatStyle">@style/Preferences.Switch</item>
     </style>
 
-    <style name="PreferenceTheme" parent="@style/Theme.YTPlaylistSync">
-        <item name="preferenceTheme">@style/PreferenceThemeOverlay</item>
-        <item name="android:windowBackground">@color/background</item>
-        <item name="android:textColorSecondary">@color/textColor</item>
-        <item name="android:textSize">16sp</item>
-        <item name="android:textColorPrimary">@color/colorPrimary</item>
+    <style name="Preferences.Switch" parent="Preference.SwitchPreferenceCompat.Material">
+        <item name="widgetLayout">@layout/preference_switch</item>
     </style>
 
+    <!-- Lettered like the spine of a record: condensed and heavy. -->
+    <style name="Text.Screen" parent="TextAppearance.Material3.HeadlineLarge">
+        <item name="fontFamily">sans-serif-condensed</item>
+        <item name="android:fontFamily">sans-serif-condensed</item>
+        <item name="android:textStyle">bold</item>
+        <item name="android:textColor">?attr/colorOnSurface</item>
+        <item name="android:textSize">38sp</item>
+        <item name="android:letterSpacing">-0.02</item>
+    </style>
 
+    <style name="Text.Title" parent="TextAppearance.Material3.TitleLarge">
+        <item name="fontFamily">sans-serif-condensed</item>
+        <item name="android:fontFamily">sans-serif-condensed</item>
+        <item name="android:textStyle">bold</item>
+        <item name="android:textColor">?attr/colorOnSurface</item>
+        <item name="android:textSize">21sp</item>
+        <item name="android:letterSpacing">-0.01</item>
+    </style>
 
+    <style name="Text.Body" parent="TextAppearance.Material3.BodyMedium">
+        <item name="android:letterSpacing">0</item>
+    </style>
 </resources>

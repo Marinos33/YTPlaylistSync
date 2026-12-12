@@ -1,199 +1,317 @@
 package com.marinos33.ytplaylistsync.services.youtubedl
 
-import android.content.ContentValues
 import android.content.Context
 import android.os.Environment
 import android.util.Log
-import com.marinos33.ytplaylistsync.BuildConfig
-import com.marinos33.ytplaylistsync.persistence.entities.PlaylistEntity
-import com.marinos33.ytplaylistsync.services.preferences.PrefsManager
 import com.fasterxml.jackson.databind.ObjectMapper
-import com.google.gson.Gson
+import com.marinos33.ytplaylistsync.persistence.entities.PlaylistEntity
+import com.marinos33.ytplaylistsync.persistence.repositories.PlaylistRepository
+import com.marinos33.ytplaylistsync.services.preferences.PrefsManager
 import com.yausername.ffmpeg.FFmpeg
 import com.yausername.youtubedl_android.YoutubeDL
 import com.yausername.youtubedl_android.YoutubeDLRequest
-import com.yausername.youtubedl_android.mapper.VideoInfo
-import io.reactivex.Observable
-import io.reactivex.android.schedulers.AndroidSchedulers
-import io.reactivex.disposables.CompositeDisposable
-import io.reactivex.disposables.Disposable
-import io.reactivex.schedulers.Schedulers
 import io.sentry.Sentry
-import java.io.File
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.receiveAsFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.runInterruptible
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.sync.withPermit
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
+import java.time.LocalDateTime
+import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.atomic.AtomicInteger
 
-class YoutubeDLServiceImpl: YoutubeDLService {
+class YoutubeDLServiceImpl(
+    private val context: Context,
+    private val scope: CoroutineScope,
+    private val repository: PlaylistRepository
+) : YoutubeDLService {
+
     private val objectMapper = ObjectMapper()
-    private val compositeDisposable = CompositeDisposable()
-    //create random processId
-    private val processId = (0..100000).random()
-    private var customProcessId: Int = 0
 
-    override fun downloadPlaylist(playlist: PlaylistEntity, callback: (Float, Long, String?) -> Unit, onSuccess: () -> Unit, onFailure: () -> Unit) {
-        //format playlist name to add \\ before every space
-        val playlistName = playlist.name.replace(" ", "\\ ")
+    private val preparation = Mutex()
+    private var unpacked = false
+    @Volatile
+    private var updated = false
+    private var updateJob: Job? = null
+    private val runningProcesses = AtomicInteger()
 
-        //remove every non ascii character in playlistname
-        val playlistNameAscii = playlistName.replace("[^\\x00-\\x7F]".toRegex(), "")
+    private val playlistJobs = ConcurrentHashMap<Int, Job>()
+    private val playlistSlots = Semaphore(SIMULTANEOUS_PLAYLISTS)
+    private var fileJob: Job? = null
+    private val processCount = AtomicInteger()
 
-        val youtubeDLDir = File(
-                Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_MUSIC),
-            playlist.name
-        )
+    private val _playlistStates = MutableStateFlow<Map<Int, DownloadState>>(emptyMap())
+    override val playlistStates = _playlistStates.asStateFlow()
 
-        //format playlist author to add \\ before every space
-        //val playlistAuthor = playlist.author.replace(" ", "\\ ")
+    private val _fileState = MutableStateFlow<DownloadState?>(null)
+    override val fileState = _fileState.asStateFlow()
 
-        val metadata = "-metadata album=${playlistNameAscii}"
+    private val _events = Channel<DownloadEvent>(Channel.UNLIMITED)
+    override val events = _events.receiveAsFlow()
 
-        val request = YoutubeDLRequest(playlist.url)
-
-        request.addOption("--extract-audio")
-        request.addOption("--audio-format", "mp3")
-        request.addOption("--audio-quality", "0")
-        request.addOption("--add-metadata")
-        request.addOption("--restrict-filenames")
-        PrefsManager.getBoolean("use_thumbnail", false).let {
-            if(it){
-                request.addOption("--write-thumbnail")
-                request.addOption("--embed-thumbnail")
+    init {
+        // a foreground service keeps the process alive while something is downloading
+        scope.launch {
+            combine(playlistStates, fileState) { playlists, file ->
+                file?.isActive == true || playlists.values.any { it.isActive }
+            }.distinctUntilChanged().collect { active ->
+                if (active) DownloadForegroundService.start(context)
             }
         }
-        request.addOption("-f", "ba")
-        request.addOption("--ignore-errors")
-        request.addOption("--no-abort-on-error")
-        request.addOption("--postprocessor-args", metadata)
-        request.addOption("--yes-playlist")
-        PrefsManager.getBoolean("use_archive", true).let {
-            if(it){
-                request.addOption("--download-archive", youtubeDLDir.absolutePath + "/archive.txt")
-            }
-        }
-        request.addOption("-o", youtubeDLDir.absolutePath + "/%(title)s - %(uploader)s.%(ext)s")
-
-        val disposable: Disposable = Observable.fromCallable {
-            // Execute the request with a properly passed DownloadProgressCallback
-            YoutubeDL.getInstance().execute(
-                request, processId.toString()
-            ) { progress, etaInSeconds, line ->  // Inline the callback here
-                callback(progress, etaInSeconds, line)  // Invoke the function callback
-            }
-        }
-            .subscribeOn(Schedulers.newThread())
-            .observeOn(AndroidSchedulers.mainThread())
-            .subscribe({ youtubeDLResponse ->
-                //Log.d("YoutubeDL", youtubeDLResponse.out)
-                onSuccess()
-            }) { e ->
-                Sentry.captureMessage("The following error happened: ${e.message} with request: ${Gson().toJson(request)}")
-                //Log.d("YoutubeDL", e.message.toString())
-                onFailure()
-            }
-
-        compositeDisposable.add(disposable)
     }
 
-    override fun downloadCustom(
-        url: String,
-        commands: String?,
-        callback: (Float, Long, String?) -> Unit,
-        onSuccess: () -> Unit,
-        onFailure: () -> Unit
-    ) {
-        val youtubeDLDir = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS)
+    override fun prepare() {
+        scope.launch {
+            try {
+                preparation.withLock { ensurePrepared() }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Sentry.captureException(e)
+                _events.send(DownloadEvent.InitializationFailed(e.message ?: e.toString()))
+            }
+        }
+    }
 
-        val request = YoutubeDLRequest(url)
+    /** Must be called with [preparation] locked. */
+    private suspend fun ensurePrepared() {
+        if (!unpacked) {
+            // unpacks python and ffmpeg on the first launch, which takes several seconds
+            withContext(Dispatchers.IO) {
+                YoutubeDL.getInstance().init(context)
+                FFmpeg.getInstance().init(context)
+            }
+            unpacked = true
+        }
+        // The update replaces the yt-dlp file, so nothing should run in the meantime. When it fails
+        // (no network...) the installed version is used and the next call tries again.
+        if (updated || runningProcesses.get() > 0) return
+        val update = updateJob?.takeIf { it.isActive } ?: scope.launch(Dispatchers.IO) {
+            try {
+                YoutubeDL.getInstance().updateYoutubeDL(context)
+                updated = true
+            } catch (e: Exception) {
+                Log.w(TAG, "could not update yt-dlp, keeping the installed version", e)
+            }
+        }.also { updateJob = it }
+        // it has no timeout of its own
+        withTimeoutOrNull(UPDATE_TIMEOUT_MS) { update.join() }
+    }
 
-        if(commands == null || commands.trim() == ""){
-            request.addOption("--extract-audio")
-            request.addOption("--audio-format", "mp3")
-            request.addOption("--audio-quality", "0")
-            request.addOption("--add-metadata")
-            PrefsManager.getBoolean("use_thumbnail", false).let {
-                if(it){
-                    request.addOption("--write-thumbnail")
-                    request.addOption("--embed-thumbnail")
+    private suspend fun <T> withYtDlp(block: suspend () -> T): T {
+        preparation.withLock {
+            ensurePrepared()
+            runningProcesses.incrementAndGet()
+        }
+        return try {
+            block()
+        } finally {
+            runningProcesses.decrementAndGet()
+        }
+    }
+
+    override fun syncPlaylists(playlists: List<PlaylistEntity>) = playlists.forEach(::syncPlaylist)
+
+    private fun syncPlaylist(playlist: PlaylistEntity) {
+        val id = playlist.id ?: return
+        val job = scope.launch(start = CoroutineStart.LAZY) {
+            val result = playlistSlots.withPermit {
+                run(onState = { state -> _playlistStates.update { if (id in it) it + (id to state) else it } }) {
+                    playlistRequest(playlist)
                 }
             }
-            request.addOption("-f", "ba")
-            request.addOption("--ignore-errors")
-            request.addOption("--no-playlist")
-            request.addOption("-o", youtubeDLDir.absolutePath + "/%(title)s - %(uploader)s.%(ext)s")
-        }
-        else{
-            val commandsList = commands.split(" ")
-            request.addCommands(commandsList)
-            request.addOption("--restrict-filenames")
-            request.addOption("-o", youtubeDLDir.absolutePath + "/%(title)s - %(uploader)s.%(ext)s")
-        }
-
-        customProcessId = (0..100000).random()
-
-        val disposable: Disposable = Observable.fromCallable {
-            YoutubeDL.getInstance().execute(
-                request, processId.toString()
-            ) { progress, etaInSeconds, line ->  // Inline the callback here
-                callback(progress, etaInSeconds, line)  // Invoke the function callback
+            if (result !is DownloadState.Failed) {
+                repository.updatePlaylistLastUpdate(id, LocalDateTime.now().toString())
             }
+            _playlistStates.update { if (result == null) it - id else it + (id to result) }
         }
-            .subscribeOn(Schedulers.newThread())
-            .observeOn(AndroidSchedulers.mainThread())
-            .subscribe({ youtubeDLResponse ->
-                //Log.d("YoutubeDL", youtubeDLResponse.out)
-                onSuccess()
-            }) { e ->
-                //Log.d("YoutubeDL", e.message.toString())
-                onFailure()
-            }
-
-        compositeDisposable.add(disposable)
+        if (playlistJobs.putIfAbsent(id, job) != null) {
+            job.cancel()
+            return
+        }
+        _playlistStates.update { it + (id to DownloadState.Waiting) }
+        job.invokeOnCompletion { cause ->
+            playlistJobs.remove(id)
+            // stopped by the user, or an unexpected error
+            if (cause != null) _playlistStates.update { it - id }
+        }
+        job.start()
     }
 
-    override suspend fun getInfo(url: String): VideoInfo? {
-        return try{
-            val request =
-                YoutubeDLRequest(url)
-            request.addOption("--flat-playlist")
-            request.addOption("--dump-single-json")
-            val response = YoutubeDL.getInstance().execute(request, null, null)
-
-            objectMapper.readValue(response.out, VideoInfo::class.java)
-        }catch (e: Exception){
-            Sentry.captureException(e)
-            null
-        }
+    override fun stopPlaylist(playlistId: Int) {
+        playlistJobs[playlistId]?.cancel()
     }
 
-    override fun stopCustomDownload(): Boolean {
+    @Synchronized
+    override fun downloadFile(url: String, format: FileFormat, command: String): Boolean {
+        if (fileJob?.isActive == true) return false
+        _fileState.value = DownloadState.Waiting
+        fileJob = scope.launch {
+            val result = run(onState = { state -> _fileState.update { if (it == null) null else state } }) {
+                fileRequest(url, format, command)
+            }
+            _fileState.value = null
+            _events.send(
+                if (result is DownloadState.Failed) DownloadEvent.FileFailed(result.reason) else DownloadEvent.FileSaved
+            )
+        }
+        return true
+    }
+
+    @Synchronized
+    override fun stopFile() {
+        fileJob?.cancel()
+        fileJob = null
+        _fileState.value = null
+    }
+
+    override fun stopAll() {
+        playlistJobs.values.forEach { it.cancel() }
+        stopFile()
+    }
+
+    /**
+     * Cancelling the caller interrupts the thread, on which youtubedl-android kills the process.
+     *
+     * @return null when everything was downloaded
+     */
+    private suspend fun run(
+        onState: (DownloadState) -> Unit,
+        createRequest: () -> YoutubeDLRequest
+    ): DownloadState? {
+        var itemsDone = 0
+        var state = DownloadState.Running()
         return try {
-            YoutubeDL.getInstance().destroyProcessById(customProcessId.toString())
-            true
-        } catch (e: Exception){
-            Sentry.captureException(e)
-            false
-        }
-    }
-
-    override fun init(context: Context) {
-        YoutubeDL.getInstance().init(context)
-        FFmpeg.getInstance().init(context)
-    }
-
-    override fun updateYoutubeDL(context: Context, onSuccess: () -> Unit, onFailure: () -> Unit) {
-        val disposable: Disposable = Observable.fromCallable {
-            YoutubeDL.getInstance().updateYoutubeDL(context)
-        }
-            .subscribeOn(Schedulers.newThread())
-            .observeOn(AndroidSchedulers.mainThread())
-            .subscribe({ status ->
-                onSuccess()
-            }) { e ->
-                if (BuildConfig.DEBUG) Log.e(
-                    ContentValues.TAG,
-                    "failed to update",
-                    e
-                )
-                onFailure()
+            withYtDlp {
+                val request = createRequest()
+                // ids cannot be reused, a stopped download may still be shutting down
+                val processId = "download-${processCount.incrementAndGet()}"
+                runInterruptible(Dispatchers.IO) {
+                    YoutubeDL.getInstance().execute(request, processId) { progress, _, line ->
+                        if (YtDlpArguments.isItemDone(line)) itemsDone++
+                        val position = YtDlpArguments.itemPosition(line)
+                        val next = if (position != null) {
+                            DownloadState.Running(position.first, position.second)
+                        } else {
+                            state.copy(percent = progress.toInt().coerceIn(0, 100))
+                        }
+                        // yt-dlp prints many lines for the same percentage
+                        if (next != state) {
+                            state = next
+                            onState(next)
+                        }
+                    }
+                }
             }
-        compositeDisposable.add(disposable)
+            null
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            val errors = YtDlpArguments.countErrors(e.message.orEmpty())
+            if (itemsDone > 0 && errors > 0) {
+                DownloadState.Partial(errors)
+            } else {
+                Sentry.captureException(e)
+                DownloadState.Failed(YtDlpArguments.readableError(e.message))
+            }
+        }
+    }
+
+    private fun playlistRequest(playlist: PlaylistEntity): YoutubeDLRequest {
+        val musicDir = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_MUSIC)
+        val folder = YtDlpArguments.playlistFolder(musicDir, playlist.name)
+
+        return YoutubeDLRequest(playlist.url).apply {
+            addMp3Options()
+            addOption("--no-abort-on-error")
+            addOption("--yes-playlist")
+            addOption("--postprocessor-args", "-metadata album=${YtDlpArguments.shellQuote(playlist.name)}")
+            if (PrefsManager.getBoolean("use_archive", true)) {
+                addOption("--download-archive", folder.absolutePath + "/archive.txt")
+            }
+            addOutput(folder.absolutePath)
+        }
+    }
+
+    private fun fileRequest(url: String, format: FileFormat, command: String): YoutubeDLRequest {
+        val downloadDir = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS)
+
+        return YoutubeDLRequest(url).apply {
+            when (format) {
+                FileFormat.MP3 -> {
+                    addMp3Options()
+                    addOption("--no-playlist")
+                }
+                FileFormat.MP4 -> {
+                    addOption("-f", "bv*[ext=mp4]+ba[ext=m4a]/b[ext=mp4]/bv*+ba/b")
+                    addOption("--merge-output-format", "mp4")
+                    addOption("--embed-metadata")
+                    addOption("--no-playlist")
+                }
+                FileFormat.CUSTOM -> addCommands(YtDlpArguments.splitCommand(command))
+            }
+            addOutput(downloadDir.absolutePath)
+        }
+    }
+
+    private fun YoutubeDLRequest.addMp3Options() {
+        addOption("-f", "ba/b")
+        addOption("--extract-audio")
+        addOption("--audio-format", "mp3")
+        addOption("--audio-quality", "0")
+        addOption("--embed-metadata")
+        addOption("--ignore-errors")
+        if (PrefsManager.getBoolean("use_thumbnail", false)) {
+            addOption("--embed-thumbnail")
+            addOption("--convert-thumbnails", "jpg")
+        }
+    }
+
+    private fun YoutubeDLRequest.addOutput(folder: String) {
+        addOption("--restrict-filenames")
+        addOption("-o", YtDlpArguments.escapeTemplate(folder) + "/%(title)s - %(uploader)s.%(ext)s")
+    }
+
+    override suspend fun getInfo(url: String, singleVideo: Boolean): MediaInfo {
+        val request = YoutubeDLRequest(url)
+        request.addOption("--flat-playlist")
+        request.addOption("--dump-single-json")
+        if (singleVideo) request.addOption("--no-playlist")
+        return try {
+            withYtDlp {
+                runInterruptible(Dispatchers.IO) {
+                    val response = YoutubeDL.getInstance().execute(request, null, null)
+                    YtDlpArguments.toMediaInfo(objectMapper.readTree(response.out))
+                }
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Sentry.captureException(e)
+            throw IllegalStateException(YtDlpArguments.readableError(e.message), e)
+        }
+    }
+
+    private companion object {
+        const val TAG = "YoutubeDLService"
+
+        /** More would only share the same connection, and YouTube blocks eager clients. */
+        const val SIMULTANEOUS_PLAYLISTS = 2
+        const val UPDATE_TIMEOUT_MS = 30_000L
     }
 }

@@ -23,6 +23,6 @@ object DatabaseModule {
             context, AppDatabase::class.java,
             "YTPlaylistSync.db"
         )
-            .fallbackToDestructiveMigration()
+            .fallbackToDestructiveMigration(true)
             .build()
 }
