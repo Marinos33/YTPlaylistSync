@@ -24,6 +24,10 @@ Downloads can only be checked on a device or emulator with network access. The a
 adb shell appops set com.marinos33.ytplaylistsync MANAGE_EXTERNAL_STORAGE allow
 ```
 
+## Releases
+
+A push on `main` runs `.github/workflows/release.yml`. When the `versionName` of `app/build.gradle` has no tag yet, it publishes a GitHub release with the signed APK, so raise `versionName` **and** `versionCode` together. The signing key comes from repository secrets and must stay the same, Android refuses an update signed with another one.
+
 ## Build setup
 
 - AGP 9 compiles Kotlin itself: do not add the `org.jetbrains.kotlin.android` plugin. Annotation processing (Hilt, Room) goes through KSP.
