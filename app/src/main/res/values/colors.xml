@@ -1,19 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="purple_200">#ff0000</color>
-    <color name="purple_500">#670000</color>
-    <color name="purple_700">#670000</color>
-    <color name="teal_200">#ff0000</color>
-    <color name="teal_700">#670000</color>
-    <color name="black">#FF000000</color>
-    <color name="white">#FFFFFFFF</color>
-    <color name="grey_text">#302F2F</color>
-
-    <!-- my colors -->
-    <color name="colorPrimary">#AF0B0B</color>
-    <color name="colorSecondary">#670000</color>
-    <color name="textColor">#ffffff</color>
-    <color name="background">#1E1E1E</color>
-    <color name="surface">#B9B9B9</color>
-    <color name="onBackground">#504F4F</color>
+    <!-- Two inks, burgundy and pale blue, swapped by the dark theme. Playlists bring their own color. -->
+    <color name="ground">#DFE9F2</color>
+    <color name="raised">#F3F7FB</color>
+    <color name="ink">#34101A</color>
+    <color name="ink_soft">#6B434D</color>
+    <color name="line">#A78C94</color>
+    <color name="primary">#9C0F38</color>
+    <color name="on_primary">#FFFFFF</color>
+    <color name="tonal">#C3D6E6</color>
+    <color name="on_tonal">#34101A</color>
+    <color name="warning">#8A3B00</color>
 </resources>

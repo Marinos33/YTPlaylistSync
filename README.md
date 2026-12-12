@@ -10,24 +10,30 @@ But what if you could use an open-source application which doesn't require any a
 
 This app is designed to allow you to download your playlists along with their metadata from Youtube and to keep them up-to-date.
 
-It is made of two screens with simple features.
+It is made of two screens, and follows the light or dark theme of the device.
 
-### Playlists screen
+### Library
 
-Here, you can add your playlists and click on the refresh button to download the newly added songs (By default, the already downloaded music won't be download again.). To remove a playlist, swipe to the left and click on the trash button.
+Add a playlist with its link, or share it to the app from YouTube. Each playlist takes the color of its cover and fills up while it syncs.
 
-![image](https://user-images.githubusercontent.com/51862073/202209065-0bc22488-9da6-4119-a8e9-b300145aede7.png)
+- Press the sync button of a playlist to download its new songs, or "Sync all" for the whole library. By default, songs already downloaded are not downloaded again.
+- Two playlists are downloaded at a time, the others wait for their turn. Downloads go on when you leave the app, and can be stopped from the notification.
+- Tap a playlist to open it online or to remove it. You can also swipe it away. The music already downloaded stays on the device.
 
-### Download screen
+The music is saved in `Music/<playlist name>`.
 
-Here, you can download anything with a custom command which will be used to download the content at the inputted URL (for more informations about commands, see the technical section).
+### Single file
 
-![image](https://user-images.githubusercontent.com/51862073/202208239-5ae3d69b-0604-4011-866f-abb5b661a484.png)
+Paste a link to download one video or song to the `Download` folder, as MP3, as MP4, or with your own yt-dlp options (see the technical section).
+
+### Settings
+
+Download on Wi-Fi only, skip the songs already downloaded, and add the cover art to the MP3 files.
 
 ## Technical
 
 This app uses [yt-dlp](https://github.com/yt-dlp/yt-dlp) to download the content and ffmpeg to execute the conversions thanks to [youtubedl-android package](https://github.com/yausername/youtubedl-android).
-So about the command on the download screen, you can input anything that can be used with yt-dlp, except there is two options that are not overridable:
+With the "Custom" format of the single file screen, you can input anything that can be used with yt-dlp, except there is two options that are not overridable:
 
 1. The output will always download the content in the download directory. This is because you don't want to write the full path of android folders. So don't use the command "-o"
 

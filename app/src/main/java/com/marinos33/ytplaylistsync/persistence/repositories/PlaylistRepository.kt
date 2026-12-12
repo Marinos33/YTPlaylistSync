@@ -1,9 +1,10 @@
 package com.marinos33.ytplaylistsync.persistence.repositories
 
 import com.marinos33.ytplaylistsync.persistence.entities.PlaylistEntity
+import kotlinx.coroutines.flow.Flow
 
 interface PlaylistRepository {
-     suspend fun getAll(): List<PlaylistEntity>
+     fun observeAll(): Flow<List<PlaylistEntity>>
 
      suspend fun insert(playlist: PlaylistEntity): Long
 
